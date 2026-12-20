@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Birthday Bloom | Kejutan Ulang Tahun</title>
+<meta name="description" content="Kejutan ulang tahun interaktif dengan pohon cinta berbentuk hati, ucapan personal, dan galeri foto kenangan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Great+Vibes&family=Inter:wght@600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: one full-bleed stage. A canvas draws heart, burst and tree; DOM text sits on top, one layer per scene (heart -> magenta wish -> blooming tree). */
+  :root {
+    --cream: #f7ead9;
+    --blush: #f9d6d0;
+    --rose: #e0457b;
+    --magenta: #c4145f;
+    --magenta-lit: #d81b6a;
+    --gold: #efb73f;
+    --bark: #4a1f2b;
+    --ink: #5a2a38;
+    --paper: #f8ece3;
+    --font-display: 'Abril Fatface', 'Playfair Display', Georgia, serif;
+    --font-script: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive;
+    --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); overflow: hidden; }
+  .stage { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage[data-scene="A"] { cursor: grab; }
+  .stage[data-scene="A"].dragging { cursor: grabbing; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .layer { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); box-sizing: border-box; }
+  .layer.on { opacity: 1; }
+  .layer p, .layer h1 { margin: 0; }
+
+  /* Scene A: heart */
+  .intro { position: absolute; top: 11%; left: 0; right: 0; text-align: center;
+    font: italic 600 clamp(1.05rem, 2.6vw, 1.5rem)/1.3 var(--font-serif); letter-spacing: .04em; color: var(--ink); padding-inline: inherit; }
+  .hint { position: absolute; bottom: 9%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    font: 600 .7rem/1 var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: var(--ink); opacity: .7; transition: opacity .4s; }
+  .hint.gone { opacity: 0; }
+  .hint i { width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 0%,100% { transform: translateY(-3px) rotate(45deg); opacity: .4; } 50% { transform: translateY(5px) rotate(45deg); opacity: 1; } }
+
+  /* Scene B: magenta wish */
+  .b { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--paper); }
+  .wish { font: italic 600 clamp(1rem, 2.6vw, 1.45rem)/1.2 var(--font-serif); letter-spacing: .1em; opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .5s ease; }
+  .b.on .wish { opacity: .92; transform: none; transition: opacity 1s ease .9s, transform 1s ease .9s; }
+  .title { font: 400 clamp(3.4rem, 15vw, 9rem)/.92 var(--font-display); letter-spacing: -.005em; margin-top: .25em !important; text-shadow: 0 .03em .14em rgba(60, 0, 25, .28); }
+  .w { display: block; overflow: hidden; padding: .06em .12em .14em; margin: -.06em -.12em -.14em; }
+  .w > span { display: block; transform: translateY(115%); transition: transform .5s ease; }
+  .b.on .w > span { transform: none; transition: transform 1.1s cubic-bezier(.2, .8, .2, 1) 1.5s; }
+  .b.on .w:nth-child(2) > span { transition-delay: 1.68s; }
+  .swoosh { width: clamp(150px, 34vw, 300px); height: auto; margin-top: .5rem; overflow: visible; }
+  .swoosh path { fill: none; stroke: var(--gold); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .4s; filter: drop-shadow(0 0 6px rgba(239, 183, 63, .6)); }
+  .b.on .swoosh path { stroke-dashoffset: 0; transition: stroke-dashoffset 1s ease 2.6s; }
+  .tag { margin-top: 1.1rem !important; font: italic 600 clamp(.95rem, 2.4vw, 1.3rem)/1.3 var(--font-serif); letter-spacing: .09em; opacity: 0; transition: opacity .4s; }
+  .b.on .tag { opacity: .85; transition: opacity 1.2s ease 3.3s; }
+
+  /* Scene C: blooming tree */
+  .greet { position: absolute; left: max(6%, 16px); bottom: 22%; text-align: left; }
+  .count { font: italic 600 clamp(.95rem, 2vw, 1.25rem)/1.2 var(--font-serif); letter-spacing: .12em; color: var(--ink); opacity: 0; transition: opacity .4s; padding-left: .4em; }
+  .script { font: 400 clamp(1.5rem, min(4vw, 6vh), 3rem)/1.1 var(--font-script); color: var(--magenta); transform: rotate(-4deg); transform-origin: left bottom;
+    text-shadow: 0 0 .5em rgba(224, 69, 123, .25); clip-path: inset(-20% 100% -20% -5%); transition: clip-path .4s; white-space: nowrap; padding-right: .2em; }
+  .recipient-display { max-width: min(42vw, 520px); margin: .05em 0 .2em !important; color: var(--magenta); font: 400 clamp(2rem, min(6vw, 8vh), 4rem)/1.05 var(--font-script); clip-path: inset(-20% 100% -20% -5%); transition: clip-path 2.2s cubic-bezier(.4, .1, .2, 1); overflow-wrap: anywhere; }
+  .bloom { font: italic 600 clamp(.9rem, 1.9vw, 1.15rem)/1.3 var(--font-serif); letter-spacing: .06em; color: var(--ink); opacity: 0; transition: opacity .4s; padding-left: .5em; }
+  .c.on .count { opacity: .85; transition: opacity 1.2s ease 4.9s; }
+  .c.on .script { clip-path: inset(-20% -5% -20% -5%); transition: clip-path 2.2s cubic-bezier(.4, .1, .2, 1) 5.3s; }
+  .c.on .recipient-display { clip-path: inset(-20% -5% -20% -5%); transition-delay: 6s; }
+  .c.on .bloom { opacity: .85; transition: opacity 1.4s ease 7.2s; }
+  @media (max-aspect-ratio: 11/10) {
+    .greet { left: 0; right: 0; bottom: 6%; text-align: center; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+    .script { transform-origin: center bottom; transform: rotate(-3deg); font-size: clamp(1.7rem, min(8vw, 7vh), 3rem); }
+    .count, .bloom { padding-left: 0; }
+    .recipient-display { max-width: 100%; }
+  }
+
+  .replay { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    appearance: none; border: 1.5px solid rgba(90, 42, 56, .35); background: rgba(248, 236, 227, .6); color: var(--ink);
+    font: 600 .68rem/1 var(--font-ui); letter-spacing: .26em; text-transform: uppercase; padding: 11px 16px; border-radius: 999px;
+    cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .6s, background .2s; }
+  .replay.show { opacity: 1; pointer-events: auto; }
+  .replay:hover { background: rgba(248, 236, 227, .95); }
+  .replay:focus-visible { outline: 2px solid var(--magenta); outline-offset: 3px; }
+
+  .gate, .dashboard, .gallery {
+    position: fixed; inset: 0; z-index: 5; display: grid; place-items: center;
+    padding: 20px; box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.82), rgba(249,214,208,.88) 65%, rgba(224,69,123,.2));
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .gate[hidden], .dashboard[hidden], .gallery[hidden] { display: none; }
+  .panel {
+    width: min(100%, 470px); max-height: min(90vh, 800px); overflow: auto;
+    padding: clamp(24px, 5vw, 42px); box-sizing: border-box; border-radius: 28px;
+    background: rgba(255,250,247,.91); border: 1px solid rgba(255,255,255,.9);
+    box-shadow: 0 24px 80px rgba(100,30,54,.18); color: var(--ink);
+  }
+  .panel-kicker { color: var(--rose); font: 600 .68rem/1.3 var(--font-ui); letter-spacing: .22em; text-transform: uppercase; }
+  .panel h1 { margin: 10px 0 8px; color: var(--magenta); font: 400 clamp(2.4rem, 9vw, 3.8rem)/1 var(--font-script); }
+  .panel-copy { margin: 0 0 24px; font: italic 600 1.05rem/1.5 var(--font-serif); color: #825667; }
+  .form-stack { display: grid; gap: 14px; }
+  .form-stack label { display: grid; gap: 7px; font: 600 .72rem/1.3 var(--font-ui); letter-spacing: .08em; color: #805264; }
+  .form-stack input, .form-stack textarea {
+    width: 100%; box-sizing: border-box; border: 1px solid #ead3d8; border-radius: 13px;
+    background: #fffaf8; color: var(--ink); padding: 12px 14px; font: 500 .94rem/1.45 var(--font-ui);
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  .form-stack textarea { min-height: 82px; resize: vertical; }
+  .form-stack input:focus, .form-stack textarea:focus { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(224,69,123,.12); }
+  .primary, .secondary, .toolbar button, .upload-button {
+    appearance: none; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 .76rem/1 var(--font-ui); letter-spacing: .08em; transition: transform .18s, filter .18s, background .18s;
+  }
+  .primary { padding: 15px 20px; background: linear-gradient(110deg, #d52d70, #a90f53); color: white; box-shadow: 0 8px 20px rgba(196,20,95,.22); }
+  .secondary, .upload-button { padding: 12px 16px; background: #f9e6e8; color: #8e3156; }
+  .primary:hover, .secondary:hover, .toolbar button:hover, .upload-button:hover { transform: translateY(-2px); filter: brightness(1.03); }
+  .form-error { min-height: 1.2em; margin: 0; color: #b3204f; font: 500 .78rem/1.4 var(--font-ui); }
+  .access-note { margin: 12px 0 0; color: #987788; font: 500 .68rem/1.45 var(--font-ui); text-align: center; }
+  .dashboard { z-index: 4; background: rgba(76,25,48,.25); }
+  .dashboard .panel { width: min(100%, 560px); }
+  .dashboard-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .dashboard-heading h1 { font-size: clamp(2rem, 8vw, 3rem); }
+  .close-button { border: 0; background: transparent; color: #9c6178; cursor: pointer; font-size: 1.5rem; }
+  .toolbar { position: fixed; z-index: 3; top: max(16px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+  .toolbar[hidden] { display: none; }
+  .toolbar button { padding: 11px 14px; background: rgba(255,250,247,.88); color: #7d344f; box-shadow: 0 4px 16px rgba(90,42,56,.12); }
+  .photo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+  .photo-count { color: #987788; font: 500 .72rem/1.4 var(--font-ui); }
+  .music-settings { display: grid; gap: 10px; padding: 14px; border: 1px solid #efdce0; border-radius: 16px; background: rgba(249,230,232,.4); }
+  .music-heading { margin: 0; color: #805264; font: 600 .76rem/1.4 var(--font-ui); }
+  .song-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 10px; }
+  .song-picker label { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #805264; font: 600 .72rem/1.3 var(--font-ui); }
+  .song-picker input { max-width: 62%; padding: 5px; font-size: .68rem; }
+  .song-name { overflow: hidden; color: #987788; font: 500 .69rem/1.3 var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+  .song-picker .secondary { padding: 8px 11px; font-size: .65rem; }
+  .music-toggle { position: fixed; z-index: 3; left: max(16px, env(safe-area-inset-left, 0px)); right: auto; top: max(16px, env(safe-area-inset-top, 0px)); }
+  .music-toggle[hidden] { display: none; }
+  .toolbar .music-toggle-button { padding: 11px 14px; background: rgba(255,250,247,.9); color: #7d344f; box-shadow: 0 4px 16px rgba(90,42,56,.12); }
+  .gallery { z-index: 7; background: rgba(53,19,37,.82); color: white; }
+  .gallery-panel { width: min(100%, 1000px); max-height: 90vh; overflow: auto; }
+  .gallery-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .gallery-top h2 { margin: 0; font: 400 clamp(2rem, 7vw, 3rem)/1 var(--font-script); color: #ffd5e3; }
+  .gallery-top button { border: 1px solid rgba(255,255,255,.35); background: transparent; border-radius: 99px; padding: 9px 14px; color: white; cursor: pointer; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .photo-card { position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 16px; background: rgba(255,255,255,.1); }
+  .photo-card img { width: 100%; height: 100%; display: block; object-fit: cover; cursor: zoom-in; }
+  .photo-card button { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 50%; width: 30px; height: 30px; background: rgba(70,20,43,.75); color: white; cursor: pointer; }
+  .empty-gallery { grid-column: 1/-1; padding: 40px 10px; text-align: center; color: rgba(255,255,255,.78); font: italic 600 1.2rem/1.4 var(--font-serif); }
+  .lightbox { position: fixed; z-index: 9; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(20,8,15,.94); cursor: zoom-out; }
+  .lightbox[hidden] { display: none; }
+  .lightbox img { max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 12px; }
+  .stage[data-scene="C"] .greet { text-shadow: 0 1px 14px rgba(255,250,247,.8); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hint i { animation: none; }
+    .w > span { transition-duration: .01s !important; }
+  }
+</style>
+
+</head>
+<body>
+<main class="stage" id="stage" data-scene="A" aria-label="Kartu ulang tahun interaktif. Tarik hati ke bawah lalu lepaskan.">
+  <canvas id="cv" role="img" aria-label="Animasi pohon cinta berbentuk hati"></canvas>
+
+  <section class="layer a on" id="la">
+    <p class="intro" id="tIntro"></p>
+    <p class="hint" id="tHint"><span>tarik hati, lalu lepaskan</span><i></i></p>
+  </section>
+
+  <section class="layer b" id="lb" aria-live="polite">
+    <p class="wish" id="tWish"></p>
+    <h1 class="title"><span class="w"><span id="tT1"></span></span><span class="w"><span id="tT2"></span></span></h1>
+    <svg class="swoosh" viewBox="0 0 300 24" aria-hidden="true"><path pathLength="1" d="M6 15 C 60 4, 118 21, 178 10 S 268 7, 294 12"/></svg>
+    <p class="tag" id="tTag"></p>
+  </section>
+
+  <section class="layer c" id="lc">
+    <div class="greet">
+      <p class="count" id="tCount"></p>
+      <p class="script" id="tScript"></p>
+      <p class="recipient-display" id="tRecipient"></p>
+      <p class="bloom" id="tBloom"></p>
+    </div>
+  </section>
+
+  <button class="replay" id="replay" type="button">ulang kejutan</button>
+</main>
+
+<section class="gate" id="gate" aria-labelledby="gateTitle">
+  <form class="panel form-stack" id="loginForm">
+    <span class="panel-kicker">Sebuah kejutan kecil</span>
+    <h1 id="gateTitle">Birthday Bloom</h1>
+    <p class="panel-copy">Masuk dulu, ada sesuatu yang istimewa menunggumu.</p>
+    <label>Nama kamu<input id="loginName" name="name" autocomplete="name" maxlength="24" required placeholder="Tulis namamu"></label>
+    <label>Masukkan tanggal lahir<input id="birthDate" name="birthDate" type="date" autocomplete="bday" required></label>
+    <p class="form-error" id="loginError" role="alert"></p>
+    <button class="primary" type="submit">Masuk ke kejutan ♥</button>
+    <p class="access-note">Tanggal lahir akan disimpan di browser ini dan ditampilkan pada kejutan.</p>
+  </form>
+</section>
+
+<section class="dashboard" id="dashboard" hidden aria-labelledby="dashboardTitle">
+  <form class="panel form-stack" id="settingsForm">
+    <div class="dashboard-heading">
+      <div><span class="panel-kicker">Ruang personalmu</span><h1 id="dashboardTitle">Siapkan kejutan</h1></div>
+      <button class="close-button" id="closeDashboard" type="button" aria-label="Tutup pengaturan">×</button>
+    </div>
+    <p class="panel-copy">Sesuaikan nama dan ucapan, lalu mulai animasi pohon cinta.</p>
+    <label>Nama penerima<input id="recipientName" maxlength="24" required placeholder="Nama yang berulang tahun"></label>
+    <label>Ucapan ulang tahun<textarea id="birthdayMessage" maxlength="180" required placeholder="Tulis doa dan ucapan terbaikmu..."></textarea></label>
+    <div class="photo-actions">
+      <label class="upload-button" for="photoInput">＋ Import foto</label>
+      <input id="photoInput" type="file" accept="image/*" multiple hidden>
+      <button class="secondary" id="openGallery" type="button">Lihat galeri</button>
+      <span class="photo-count" id="photoCount">0 foto</span>
+    </div>
+    <div class="music-settings">
+      <p class="music-heading">Musik berbeda untuk setiap mode</p>
+      <div class="song-picker">
+        <label for="musicFileA">Mode pembuka<input id="musicFileA" type="file" accept="audio/*"></label>
+        <span class="song-name" id="musicNameA">Belum ada lagu</span>
+        <button class="secondary" id="removeMusicA" type="button">Hapus</button>
+      </div>
+      <div class="song-picker">
+        <label for="musicFileB">Mode ucapan<input id="musicFileB" type="file" accept="audio/*"></label>
+        <span class="song-name" id="musicNameB">Belum ada lagu</span>
+        <button class="secondary" id="removeMusicB" type="button">Hapus</button>
+      </div>
+      <div class="song-picker">
+        <label for="musicFileC">Mode pohon cinta<input id="musicFileC" type="file" accept="audio/*"></label>
+        <span class="song-name" id="musicNameC">Belum ada lagu</span>
+        <button class="secondary" id="removeMusicC" type="button">Hapus</button>
+      </div>
+      <p class="access-note">Pilih file audio dari perangkat. Lagu tersimpan di browser ini dan berganti otomatis mengikuti mode.</p>
+    </div>
+    <p class="form-error" id="settingsError" role="alert"></p>
+    <button class="primary" type="submit">Simpan &amp; mulai kejutan ♥</button>
+  </form>
+</section>
+
+<audio id="musicAudio" loop preload="none"></audio>
+<button class="toolbar music-toggle music-toggle-button" id="musicToggle" type="button" hidden>♫ Putar musik</button>
+<nav class="toolbar" id="toolbar" hidden aria-label="Pengaturan kejutan">
+  <button id="editSettings" type="button">✎ Pengaturan</button>
+  <button id="toolbarGallery" type="button">♡ Foto</button>
+</nav>
+<section class="gallery" id="gallery" hidden aria-label="Galeri foto">
+  <div class="gallery-panel">
+    <div class="gallery-top"><h2>Kenangan indah</h2><button id="closeGallery" type="button">Tutup ×</button></div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </div>
+</section>
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-label="Pratinjau foto"><img id="lightboxImage" alt="Foto kenangan"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const CONFIG = {
+    intro: 'sebuah kejutan kecil untuk',
+    wish: 'pejamkan mata, buat harapan...',
+    title1: 'Selamat',
+    title2: 'Ulang Tahun',
+    tagline: 'hari istimewa untuk seseorang yang berarti',
+    count: 'semoga bahagia selalu',
+    script: 'Selamat Ulang Tahun',
+    bloom: 'semoga tahun ini penuh cerita indah'
+  };
+  const MUSIC_MODES = { A: 'Pembuka', B: 'Ucapan', C: 'Pohon cinta' };
+
+  function readName() {
+    try {
+      const h = decodeURIComponent(location.hash.slice(1)).replace(/[-_+]+/g, ' ').trim();
+      if (h && /^[\p{L}\p{N} .']{1,24}$/u.test(h)) return h;
+    } catch (e) {}
+    return '';
+  }
+  const $ = id => document.getElementById(id);
+  const gate = $('gate'), dashboard = $('dashboard'), gallery = $('gallery');
+  const toolbar = $('toolbar'), photoInput = $('photoInput');
+  let recipient = '', message = CONFIG.bloom, photos = [];
+  let musicDB = null, musicMode = 'A', musicWanted = false;
+  const musicAudio = $('musicAudio'), musicTracks = { A: null, B: null, C: null };
+  const musicToggle = $('musicToggle');
+  $('loginName').value = readName();
+  let birthDate = '';
+  try {
+    birthDate = localStorage.getItem('birthdayBloomBirthDate') || '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) $('birthDate').value = birthDate;
+    else birthDate = '';
+  } catch (error) {
+    $('loginError').textContent = 'Browser tidak dapat membaca tanggal lahir tersimpan.';
+  }
+
+  function formatBirthDate(value) {
+    const parsedDate = new Date(value + 'T00:00:00Z');
+    if (Number.isNaN(parsedDate.getTime())) return value;
+    return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parsedDate);
+  }
+
+  function applyGreeting() {
+    $('tIntro').textContent = CONFIG.intro + ' ' + (recipient || 'kamu');
+    $('tWish').textContent = recipient ? 'Hari spesialmu, ' + recipient + ' — pejamkan mata, buat harapan...' : CONFIG.wish;
+    $('tT1').textContent = CONFIG.title1;
+    $('tT2').textContent = CONFIG.title2;
+    $('tTag').textContent = recipient ? 'untuk ' + recipient + ', seseorang yang istimewa' : CONFIG.tagline;
+    $('tCount').textContent = birthDate ? 'Tanggal lahir · ' + formatBirthDate(birthDate) : CONFIG.count;
+    $('tScript').textContent = CONFIG.script;
+    $('tRecipient').textContent = recipient;
+    $('tBloom').textContent = message;
+  }
+
+  function musicRequest(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Tidak dapat membaca lagu.'));
+    });
+  }
+  function openMusicDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('birthdayBloomMusic', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('tracks', { keyPath: 'mode' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Penyimpanan musik tidak tersedia.'));
+    });
+  }
+  function updateMusicUI() {
+    const track = musicTracks[musicMode];
+    musicToggle.textContent = musicWanted && !musicAudio.paused ? '♫ Jeda musik' : '♫ Putar musik';
+    musicToggle.title = 'Mode ' + MUSIC_MODES[musicMode] + (track ? ' · ' + track.name : ' · belum ada lagu');
+    ['A', 'B', 'C'].forEach(mode => {
+      $( 'musicName' + mode).textContent = musicTracks[mode] ? musicTracks[mode].name : 'Belum ada lagu';
+    });
+  }
+  function switchMusicMode(mode) {
+    musicMode = mode;
+    const track = musicTracks[mode];
+    musicAudio.pause();
+    if (!track) {
+      musicAudio.removeAttribute('src');
+      musicAudio.load();
+      $('settingsError').textContent = '';
+      updateMusicUI();
+      return;
+    }
+    if (musicAudio.src !== track.url) {
+      musicAudio.src = track.url;
+      musicAudio.load();
+    }
+    updateMusicUI();
+    if (musicWanted) {
+      musicAudio.play().then(updateMusicUI).catch(() => {
+        $('settingsError').textContent = 'Tekan tombol ♫ Putar musik untuk memulai lagu di mode ini.';
+        updateMusicUI();
+      });
+    }
+  }
+  async function loadMusicLibrary() {
+    try {
+      musicDB = await openMusicDB();
+      const transaction = musicDB.transaction('tracks', 'readonly');
+      const records = await musicRequest(transaction.objectStore('tracks').getAll());
+      records.forEach(record => {
+        if (MUSIC_MODES[record.mode] && record.blob instanceof Blob) {
+          musicTracks[record.mode] = { name: record.name, url: URL.createObjectURL(record.blob) };
+        }
+      });
+      updateMusicUI();
+    } catch (error) {
+      $('settingsError').textContent = 'Penyimpanan musik tidak tersedia di browser ini.';
+      updateMusicUI();
+    }
+  }
+  async function storeMusic(mode, file) {
+    if (!file.type.startsWith('audio/')) {
+      $('settingsError').textContent = 'Pilih file audio yang valid.';
+      return;
+    }
+    try {
+      if (!musicDB) musicDB = await openMusicDB();
+      const transaction = musicDB.transaction('tracks', 'readwrite');
+      transaction.objectStore('tracks').put({ mode, name: file.name, blob: file });
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error('Gagal menyimpan lagu.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Penyimpanan lagu dibatalkan.'));
+      });
+      const previous = musicTracks[mode];
+      if (previous) URL.revokeObjectURL(previous.url);
+      musicTracks[mode] = { name: file.name, url: URL.createObjectURL(file) };
+      $('settingsError').textContent = '';
+      updateMusicUI();
+      if (musicMode === mode) switchMusicMode(mode);
+    } catch (error) {
+      $('settingsError').textContent = 'Lagu gagal disimpan. Coba file yang lebih kecil atau hapus lagu lain.';
+    }
+  }
+  async function removeMusic(mode) {
+    try {
+      if (!musicDB) musicDB = await openMusicDB();
+      const transaction = musicDB.transaction('tracks', 'readwrite');
+      transaction.objectStore('tracks').delete(mode);
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error('Gagal menghapus lagu.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Penghapusan lagu dibatalkan.'));
+      });
+      const previous = musicTracks[mode];
+      if (previous) URL.revokeObjectURL(previous.url);
+      musicTracks[mode] = null;
+      if (musicMode === mode) switchMusicMode(mode);
+      else updateMusicUI();
+      $('settingsError').textContent = '';
+    } catch (error) {
+      $('settingsError').textContent = 'Lagu gagal dihapus dari penyimpanan browser.';
+    }
+  }
+  musicToggle.addEventListener('click', () => {
+    if (!musicAudio.paused) {
+      musicWanted = false;
+      musicAudio.pause();
+      updateMusicUI();
+      return;
+    }
+    if (!musicTracks[musicMode]) {
+      $('settingsError').textContent = 'Tambahkan lagu untuk mode ini melalui Pengaturan.';
+      musicWanted = false;
+      updateMusicUI();
+      return;
+    }
+    musicWanted = true;
+    switchMusicMode(musicMode);
+  });
+  musicAudio.addEventListener('play', updateMusicUI);
+  musicAudio.addEventListener('pause', updateMusicUI);
+  ['A', 'B', 'C'].forEach(mode => {
+    $('musicFile' + mode).addEventListener('change', event => {
+      const file = event.target.files && event.target.files[0];
+      if (file) storeMusic(mode, file);
+      event.target.value = '';
+    });
+    $('removeMusic' + mode).addEventListener('click', () => removeMusic(mode));
+  });
+  loadMusicLibrary();
+
+  $('loginForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const enteredName = $('loginName').value.trim();
+    const enteredBirthDate = $('birthDate').value;
+    if (!enteredName || !enteredBirthDate) {
+      $('loginError').textContent = 'Isi nama dan tanggal lahir terlebih dahulu.';
+      return;
+    }
+    try {
+      localStorage.setItem('birthdayBloomBirthDate', enteredBirthDate);
+    } catch (error) {
+      $('loginError').textContent = 'Tanggal lahir tidak dapat disimpan di browser ini.';
+      return;
+    }
+    recipient = enteredName;
+    birthDate = enteredBirthDate;
+    $('recipientName').value = recipient;
+    applyGreeting();
+    gate.hidden = true;
+    dashboard.hidden = false;
+    $('loginError').textContent = '';
+  });
+
+  $('settingsForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const nextName = $('recipientName').value.trim();
+    const nextMessage = $('birthdayMessage').value.trim();
+    if (!nextName || !nextMessage) {
+      $('settingsError').textContent = 'Isi nama penerima dan ucapan terlebih dahulu.';
+      return;
+    }
+    recipient = nextName;
+    message = nextMessage;
+    applyGreeting();
+    dashboard.hidden = true;
+    toolbar.hidden = false;
+    musicToggle.hidden = false;
+    musicWanted = true;
+    switchMusicMode(scene);
+    if (scene === 'A') {
+      idle = 0;
+      auto = { t: 0 };
+      hintEl.classList.add('gone');
+    }
+  });
+  $('editSettings').addEventListener('click', () => { dashboard.hidden = false; });
+  $('closeDashboard').addEventListener('click', () => {
+    dashboard.hidden = true;
+    if (!recipient) gate.hidden = false;
+  });
+
+  function renderGallery() {
+    const grid = $('galleryGrid');
+    grid.replaceChildren();
+    if (!photos.length) {
+      const empty = document.createElement('p');
+      empty.className = 'empty-gallery';
+      empty.textContent = 'Belum ada foto. Import foto kenanganmu dari pengaturan.';
+      grid.append(empty);
+      return;
+    }
+    photos.forEach((photo, index) => {
+      const card = document.createElement('div');
+      card.className = 'photo-card';
+      const image = document.createElement('img');
+      image.src = photo;
+      image.alt = 'Foto kenangan ' + (index + 1);
+      image.addEventListener('click', () => {
+        $('lightboxImage').src = photo;
+        $('lightbox').hidden = false;
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Hapus foto ' + (index + 1));
+      remove.textContent = '×';
+      remove.addEventListener('click', () => {
+        photos.splice(index, 1);
+        savePhotos();
+        renderGallery();
+      });
+      card.append(image, remove);
+      grid.append(card);
+    });
+  }
+  function savePhotos() {
+    try {
+      localStorage.setItem('birthdayBloomPhotos', JSON.stringify(photos));
+      $('photoCount').textContent = photos.length + ' foto';
+      $('settingsError').textContent = '';
+    } catch (error) {
+      $('settingsError').textContent = 'Penyimpanan browser penuh. Hapus beberapa foto lalu coba lagi.';
+    }
+  }
+  try {
+    const savedPhotos = JSON.parse(localStorage.getItem('birthdayBloomPhotos') || '[]');
+    if (Array.isArray(savedPhotos)) photos = savedPhotos.filter(photo => typeof photo === 'string' && photo.startsWith('data:image/'));
+  } catch (error) {
+    photos = [];
+    $('settingsError').textContent = 'Foto tersimpan sebelumnya tidak dapat dibaca.';
+  }
+  $('photoCount').textContent = photos.length + ' foto';
+  photoInput.addEventListener('change', async () => {
+    const files = Array.from(photoInput.files || []).filter(file => file.type.startsWith('image/'));
+    for (const file of files) {
+      try {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('File foto tidak dapat dibaca.'));
+          reader.readAsDataURL(file);
+        });
+        const image = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('File foto tidak valid.'));
+          img.src = data;
+        });
+        const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        photos.push(canvas.toDataURL('image/jpeg', .82));
+      } catch (error) {
+        $('settingsError').textContent = error.message || 'Foto gagal diproses.';
+      }
+    }
+    savePhotos();
+    renderGallery();
+    photoInput.value = '';
+  });
+  $('openGallery').addEventListener('click', () => { renderGallery(); gallery.hidden = false; });
+  $('toolbarGallery').addEventListener('click', () => { renderGallery(); gallery.hidden = false; });
+  $('closeGallery').addEventListener('click', () => { gallery.hidden = true; });
+  $('lightbox').addEventListener('click', () => { $('lightbox').hidden = true; });
+  applyGreeting();
+
+  const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+  const la = $('la'), lb = $('lb'), lc = $('lc'), hintEl = $('tHint'), replayBtn = $('replay');
+  const css = getComputedStyle(document.documentElement);
+  const P = {};
+  ['cream', 'blush', 'rose', 'magenta', 'magenta-lit', 'gold', 'bark'].forEach(n => P[n] = css.getPropertyValue('--' + n).trim());
+
+  /* ---------- helpers ---------- */
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+  const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const smooth = t => t * t * (3 - 2 * t);
+  const easeOutBack = t => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  /* heart outline, centred, width 1 unit = 32 */
+  const HP = [];
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80 * Math.PI * 2;
+    HP.push([16 * Math.pow(Math.sin(t), 3), -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) - 2.5]);
+  }
+  function heartPath(c, s) {
+    const k = s / 32;
+    c.beginPath();
+    for (let i = 0; i < HP.length; i++) { const p = HP[i]; if (i) c.lineTo(p[0] * k, p[1] * k); else c.moveTo(p[0] * k, p[1] * k); }
+    c.closePath();
+  }
+
+  /* petal sprites: [light, base, deep] */
+  const SPR_COLORS = [
+    ['#ffb0c8', '#ec5c93', '#c2185b'], ['#ff7aa8', '#d81b6a', '#8f0a45'], ['#ffc2d4', '#f48fb1', '#d6457f'],
+    ['#ffb59c', '#f26a4f', '#c94028'], ['#ffd08a', '#f59a2b', '#d36d12'], ['#fff0a8', '#f2c14e', '#d99a1e'], ['#ffe0ea', '#f9b4cb', '#e27aa0']
+  ];
+  const SPR_W = [30, 22, 11, 10, 10, 8, 9];
+  const sprites = SPR_COLORS.map(([l, b, d]) => {
+    const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+    const g = c.getContext('2d'); g.translate(s / 2, s / 2 + 1);
+    heartPath(g, s * .92);
+    const gr = g.createRadialGradient(-s * .12, -s * .18, s * .02, 0, 0, s * .56);
+    gr.addColorStop(0, l); gr.addColorStop(.5, b); gr.addColorStop(1, d);
+    g.fillStyle = gr; g.fill();
+    g.beginPath(); g.ellipse(-s * .17, -s * .17, s * .085, s * .05, -.6, 0, 7); g.fillStyle = 'rgba(255,255,255,.5)'; g.fill();
+    return c;
+  });
+  const sprTotal = SPR_W.reduce((a, b) => a + b, 0);
+  function pickSprite(r) { let x = r * sprTotal; for (let i = 0; i < SPR_W.length; i++) { x -= SPR_W[i]; if (x <= 0) return i; } return 0; }
+
+  /* ---------- state ---------- */
+  let W = 0, H = 0, DPR = 1;
+  let scene = 'A', ts = 0, now = 0, veil = 0, veilRate = 1;
+  const heart = { x: 0, y: 0, vx: 0, vy: 0 };
+  let home = { x: 0, y: 0 }, hs = 100, maxR = 1000;
+  let drag = null, released = false, pull0 = null, relT = 0, idle = 0, auto = null, pullAmt = 0;
+  let burstP = { x: 0, y: 0 }, bOut = false;
+  const motes = [], twinkles = [], petals = [];
+  let T = null, treeCache = null, treeCacheOK = false;
+
+  function initDecor() {
+    const r = mulberry32(21);
+    motes.length = 0; twinkles.length = 0;
+    for (let i = 0; i < 16; i++) motes.push({ a: r() * 6.28, d: .7 + r() * 1.5, sp: .15 + r() * .35, s: 1.5 + r() * 3, ph: r() * 6.28 });
+    for (let i = 0; i < 46; i++) twinkles.push({ fx: r(), fy: r(), r: 3 + r() * 8, ph: r() * 6.28, sp: 1.2 + r() * 2.2, c: r() < .55 ? '#f8ece3' : '#efb73f' });
+  }
+
+  function layout() {
+    hs = clamp(Math.min(W, H) * .21, 84, 190);
+    home = { x: W / 2, y: H * (W > H * 1.05 ? .46 : .43) };
+    maxR = Math.hypot(Math.max(home.x, W - home.x), Math.max(home.y, H - home.y)) * 1.08;
+    if (scene === 'A' && !drag && !released) { heart.x = home.x; heart.y = home.y; }
+    buildTree();
+  }
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    layout();
+  }
+
+  /* ---------- tree ---------- */
+  function buildTree() {
+    const rnd = mulberry32(11);
+    const land = W > H * 1.05;
+    const cx = land ? W * .64 : W * .5;
+    const baseY = land ? H * .9 : H * .67;
+    const canopyH = land ? Math.min(H * .58, W * .5) : Math.min(H * .39, W * .9);
+    const canopyW = canopyH * .98;
+    const trunkLen = canopyH * (land ? .5 : .46);
+    const tipY = baseY - trunkLen;
+    const toX = px => (px - cx) / canopyW * 2.3;
+    const toY = py => (tipY - py) / canopyH * 2.3 - 1;
+    const inside = (px, py, ex) => {
+      const X = toX(px) / ex, Y = (toY(py) - .15) / ex + .15;
+      const a = X * X + Y * Y - 1;
+      return a * a * a - X * X * Y * Y * Y <= 0;
+    };
+    const B = [];
+    const MAXD = 5;
+    function grow(x, y, ang, len, w, depth, t0) {
+      const x1 = x + Math.cos(ang) * len, y1 = y + Math.sin(ang) * len;
+      const bend = (rnd() - .5) * .3 * len;
+      const mx = (x + x1) / 2 - Math.sin(ang) * bend, my = (y + y1) / 2 + Math.cos(ang) * bend;
+      const dur = depth === 0 ? 1.6 : .15 + len / canopyH * 1.25;
+      B.push({ x0: x, y0: y, cx: mx, cy: my, x1, y1, w0: w, w1: w * .72, t0, t1: t0 + dur });
+      if (depth >= MAXD) return;
+      const kids = depth === 0 ? 3 : (rnd() < .25 ? 3 : 2);
+      for (let k = 0; k < kids; k++) {
+        let spread, l;
+        if (depth === 0) { spread = [-.66, (rnd() - .5) * .2, .66][k]; l = canopyH * (k === 1 ? .26 : .33); }
+        else { const base = kids === 2 ? [-1, 1][k] : [-1, 0, 1][k]; spread = base * (.36 + rnd() * .26) + (rnd() - .5) * .1; l = len * (.68 + rnd() * .1); }
+        const a = ang + spread;
+        let ex = x1 + Math.cos(a) * l, ey = y1 + Math.sin(a) * l;
+        if (!inside(ex, ey, 1.08)) { l *= .6; ex = x1 + Math.cos(a) * l; ey = y1 + Math.sin(a) * l; if (!inside(ex, ey, 1.08)) continue; }
+        if (l < canopyH * .03) continue;
+        grow(x1, y1, a, l, w * .66, depth + 1, t0 + dur - .04);
+      }
+    }
+    const t0 = .3;
+    grow(cx, baseY, -Math.PI / 2, trunkLen, canopyH * .05, 0, t0);
+    const treeEnd = B.reduce((m, b) => Math.max(m, b.t1), 0);
+
+    /* canopy hearts */
+    const HN = 380, Hh = [];
+    let guard = 0;
+    while (Hh.length < HN && guard++ < 20000) {
+      const X = (rnd() * 2 - 1) * 1.15, Y = -1 + rnd() * 2.27;
+      const a = X * X + Y * Y - 1;
+      if (a * a * a - X * X * Y * Y * Y > 0) continue;
+      const yn = clamp((Y + 1) / 2.27, 0, 1);
+      Hh.push({
+        x: cx + X / 2.3 * canopyW, y: tipY - (Y + 1) / 2.3 * canopyH,
+        s: canopyH * (.05 + .06 * Math.pow(rnd(), 1.4)), rot: (rnd() - .5) * 1.8, sp: pickSprite(rnd()),
+        birth: 3.0 + yn * 2.5 + rnd() * 1.3, ph: rnd() * 6.28, yn
+      });
+    }
+    T = { cx, baseY, canopyH, canopyW, tipY, B, treeEnd, hearts: Hh, inside };
+    treeCacheOK = false;
+  }
+
+  function bez(b, t) {
+    const u = 1 - t;
+    return [u * u * b.x0 + 2 * u * t * b.cx + t * t * b.x1, u * u * b.y0 + 2 * u * t * b.cy + t * t * b.y1];
+  }
+  function drawBranches(c, tNow) {
+    c.strokeStyle = P.bark; c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const b of T.B) {
+      if (tNow < b.t0) continue;
+      const g = easeOutCubic(clamp((tNow - b.t0) / (b.t1 - b.t0), 0, 1));
+      const n = 6;
+      let prev = bez(b, 0);
+      for (let i = 1; i <= n; i++) {
+        const tt = g * i / n, p = bez(b, tt);
+        c.lineWidth = Math.max(.8, lerp(b.w0, b.w1, (i - .5) / n * g));
+        c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(p[0], p[1]); c.stroke();
+        prev = p;
+      }
+    }
+  }
+
+  /* ---------- backgrounds ---------- */
+  function drawBG() {
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, P.cream); g.addColorStop(1, P.blush);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g = ctx.createRadialGradient(W * .18, H * .98, 0, W * .18, H * .98, H * .85);
+    g.addColorStop(0, 'rgba(240,130,165,.28)'); g.addColorStop(1, 'rgba(240,130,165,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  function star(x, y, r, a, col) {
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .26 : r, an = i * Math.PI / 4; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function bigHeart(x, y, s, sx, sy, alpha, glow) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy); ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(224,69,123,.6)'; ctx.shadowBlur = glow * DPR; ctx.shadowOffsetY = s * .04 * DPR;
+    heartPath(ctx, s);
+    const g = ctx.createRadialGradient(-s * .14, -s * .2, s * .02, 0, s * .02, s * .62);
+    g.addColorStop(0, '#ffc6d8'); g.addColorStop(.28, '#ff6a9b'); g.addColorStop(.7, '#d8226a'); g.addColorStop(1, '#a30f4e');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.lineWidth = s * .018; ctx.strokeStyle = 'rgba(255,225,238,.35)'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-s * .2, -s * .2, s * .11, s * .06, -.7, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-s * .31, -s * .08, s * .03, s * .02, -1, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- scene changes ---------- */
+  function resetA() {
+    scene = 'A'; ts = 0; released = false; drag = null; auto = null; idle = 0; pullAmt = 0; bOut = false;
+    switchMusicMode('A');
+    heart.x = home.x; heart.y = home.y; heart.vx = heart.vy = 0;
+    la.classList.add('on'); lb.classList.remove('on'); lc.classList.remove('on');
+    replayBtn.classList.remove('show'); hintEl.classList.remove('gone');
+    petals.length = 0; stage.dataset.scene = 'A'; stage.classList.remove('dragging');
+  }
+  function startBurst() {
+    scene = 'B'; ts = 0; bOut = false; burstP = { x: heart.x, y: heart.y };
+    switchMusicMode('B');
+    maxR = Math.hypot(Math.max(burstP.x, W - burstP.x), Math.max(burstP.y, H - burstP.y)) * 1.08;
+    la.classList.remove('on'); lb.classList.add('on'); stage.dataset.scene = 'B'; stage.classList.remove('dragging');
+  }
+  function startTree() {
+    scene = 'C'; ts = 0; veil = 1; veilRate = 1 / 1.3;
+    switchMusicMode('C');
+    la.classList.remove('on'); lb.classList.remove('on'); lc.classList.add('on'); stage.dataset.scene = 'C';
+    petals.length = 0;
+  }
+  function doRelease() {
+    const dx = heart.x - home.x, dy = heart.y - home.y;
+    drag = null; stage.classList.remove('dragging');
+    if (Math.hypot(dx, dy) < 28) { heart.vy += 320; return; }
+    released = true; relT = 0; pull0 = { x: dx, y: dy };
+  }
+
+  /* ---------- input ---------- */
+  stage.addEventListener('pointerdown', e => {
+    if (scene !== 'A' || released || auto) return;
+    if (e.target === replayBtn) return;
+    drag = { sx: e.clientX, sy: e.clientY }; idle = 0;
+    hintEl.classList.add('gone'); stage.classList.add('dragging');
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    let dx = (e.clientX - drag.sx) * .5, dy = e.clientY - drag.sy;
+    if (dy < 0) dy *= .15;
+    const L = Math.min(H * .24, 190), len = Math.hypot(dx, dy) || 1, m = L * Math.tanh(len / L);
+    heart.x = home.x + dx / len * m; heart.y = home.y + dy / len * m; heart.vx = heart.vy = 0;
+  });
+  const up = () => { if (drag) doRelease(); };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  window.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && scene === 'A' && !released && !auto && !drag && document.activeElement === document.body) { e.preventDefault(); auto = { t: 0 }; hintEl.classList.add('gone'); }
+    if ((e.key === 'r' || e.key === 'R') && scene === 'C' && replayBtn.classList.contains('show')) { veil = 1; veilRate = 1 / .7; resetA(); }
+  });
+  replayBtn.addEventListener('click', () => { veil = 1; veilRate = 1 / .7; resetA(); });
+  window.addEventListener('hashchange', () => location.reload());
+
+  /* ---------- update ---------- */
+  function updateA(dt) {
+    if (!toolbar.hidden && !drag && !released && !auto) { idle += dt; if (idle > 8) { auto = { t: 0 }; hintEl.classList.add('gone'); } }
+    if (auto) {
+      auto.t += dt;
+      const L = Math.min(H * .2, 150);
+      if (auto.t < 1.1) { heart.x = home.x; heart.y = home.y + L * easeInOut(auto.t / 1.1); heart.vx = heart.vy = 0; }
+      else if (auto.t < 1.4) { heart.y = home.y + L; }
+      else { auto = null; doRelease(); }
+    } else if (!drag) {
+      const k = released ? 260 : 120, c = released ? 11 : 9;
+      for (let i = 0; i < 2; i++) {
+        const h = dt / 2;
+        heart.vx += ((home.x - heart.x) * k - heart.vx * c) * h;
+        heart.vy += ((home.y - heart.y) * k - heart.vy * c) * h;
+        heart.x += heart.vx * h; heart.y += heart.vy * h;
+      }
+    }
+    pullAmt = clamp(Math.hypot(heart.x - home.x, heart.y - home.y) / Math.min(H * .24, 190), 0, 1.2);
+    if (released) {
+      relT += dt;
+      const past = (heart.x - home.x) * pull0.x + (heart.y - home.y) * pull0.y <= 0;
+      if (past || relT > .8) startBurst();
+    }
+  }
+
+  function update(dt) {
+    ts += dt; now += dt;
+    if (scene === 'A') updateA(dt);
+    else if (scene === 'B') {
+      if (!RM && ts > 5.2 && !bOut) { bOut = true; lb.classList.remove('on'); }
+      if (RM && ts > 5.2 && !bOut) { bOut = true; lb.classList.remove('on'); veil = 0; }
+      if (ts > (RM ? 5.8 : 6.3)) startTree();
+    } else if (scene === 'C') {
+      if (ts > 9.5 && !replayBtn.classList.contains('show')) replayBtn.classList.add('show');
+      if (!RM && ts > 4.4) {
+        if (petals.length < 34 && Math.random() < dt * 7) {
+          const h = T.hearts[(Math.random() * T.hearts.length) | 0];
+          petals.push({ x: h.x, y: h.y, vy: (24 + Math.random() * 30) * T.canopyH / 400, sw: 10 + Math.random() * 18, ph: Math.random() * 6.28, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 2.2, s: T.canopyH * (.03 + Math.random() * .025), sp: pickSprite(Math.random()), x0: h.x });
+        }
+        for (let i = petals.length - 1; i >= 0; i--) {
+          const p = petals[i]; p.y += p.vy * dt; p.rot += p.vr * dt; p.x = p.x0 + Math.sin(now * .9 + p.ph) * p.sw;
+          if (p.y > T.baseY + 4) petals.splice(i, 1);
+        }
+      }
+    }
+    if (veil > 0) veil = Math.max(0, veil - dt * veilRate);
+  }
+
+  /* ---------- draw ---------- */
+  function drawA() {
+    drawBG();
+    const beat = RM ? 0 : Math.pow(Math.max(0, Math.sin(now * 2.3)), 6) * .07 + Math.pow(Math.max(0, Math.sin(now * 2.3 - .55)), 8) * .04;
+    const float = (drag || released || auto || RM) ? 0 : Math.sin(now * 1.3) * 4;
+    const hx = heart.x, hy = heart.y + float;
+    /* aura */
+    let g = ctx.createRadialGradient(hx, hy, hs * .2, hx, hy, hs * 2.5);
+    g.addColorStop(0, 'rgba(232,80,130,.34)'); g.addColorStop(.55, 'rgba(240,120,160,.14)'); g.addColorStop(1, 'rgba(240,120,160,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    /* motes */
+    if (!RM) for (const m of motes) {
+      const a = m.a + now * m.sp, rr = hs * m.d, x = home.x + Math.cos(a) * rr * 1.2, y = home.y + Math.sin(a) * rr * .8 - ((now * 6 + m.ph * 10) % 30);
+      ctx.globalAlpha = .35 + .35 * Math.sin(now * 1.5 + m.ph); ctx.fillStyle = '#f08ab0';
+      ctx.beginPath(); ctx.arc(x, y, m.s, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    /* bands */
+    const pd = Math.min(W * .22, hs * 1.7), py = home.y - hs * .04;
+    const sag = (1 - clamp(pullAmt * 1.6, 0, 1)) * 7;
+    ctx.strokeStyle = 'rgba(74,31,43,.6)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (const sgn of [-1, 1]) {
+      const px = home.x + sgn * pd, ex = hx + sgn * hs * .3, ey = hy - hs * .05;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + ex) / 2, (py + ey) / 2 + sag, ex, ey); ctx.stroke();
+      ctx.fillStyle = P.bark; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(74,31,43,.35)'; ctx.beginPath(); ctx.arc(px, py, 9, 0, 7); ctx.stroke(); ctx.strokeStyle = 'rgba(74,31,43,.6)';
+    }
+    /* heart */
+    const sx = 1 - pullAmt * .1, sy = 1 + pullAmt * .2;
+    bigHeart(hx, hy, hs * (1 + beat), sx, sy, 1, hs * .5);
+  }
+
+  function drawB() {
+    drawBG();
+    const bp = burstP, e = easeOutCubic(clamp(ts / 1.15, 0, 1));
+    const r = hs * .5 + (maxR - hs * .5) * e;
+    let g = ctx.createRadialGradient(bp.x, bp.y, r * .6, bp.x, bp.y, r * 1.45);
+    g.addColorStop(0, 'rgba(226,69,123,.4)'); g.addColorStop(1, 'rgba(226,69,123,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g = ctx.createRadialGradient(bp.x, bp.y, 0, bp.x, bp.y, r);
+    g.addColorStop(0, P['magenta-lit']); g.addColorStop(.8, P.magenta); g.addColorStop(.94, P.magenta); g.addColorStop(1, 'rgba(196,20,95,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = e;
+    g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.hypot(W, H) * .6);
+    g.addColorStop(0, 'rgba(70,0,30,0)'); g.addColorStop(1, 'rgba(70,0,30,.4)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    if (ts < .5) bigHeart(bp.x, bp.y, hs * (1 + ts * 2.4), 1, 1, 1 - ts / .5, hs * .5);
+    if (ts > 1.1) {
+      const k = clamp((ts - 1.1) / 1, 0, 1);
+      for (const t of twinkles) {
+        const a = RM ? .5 : Math.pow(Math.max(0, Math.sin(now * t.sp + t.ph)), 3);
+        if (a > .02) star(t.fx * W, t.fy * H, t.r, a * .85 * k, t.c);
+      }
+    }
+    if (!RM && ts > 5.0) {
+      const f = smooth(clamp((ts - 5.0) / 1.25, 0, 1)), rr = Math.hypot(W, H) * (.08 + .92 * f), cy = H * .48;
+      g = ctx.createRadialGradient(W / 2, cy, 0, W / 2, cy, rr);
+      g.addColorStop(0, `rgba(255,246,205,${f})`); g.addColorStop(.45, `rgba(255,214,150,${f * .9})`); g.addColorStop(1, 'rgba(255,214,150,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (f > .7) { ctx.fillStyle = `rgba(248,232,216,${(f - .7) / .3})`; ctx.fillRect(0, 0, W, H); }
+    }
+    if (RM && ts > 4.8) { ctx.fillStyle = `rgba(248,232,216,${clamp((ts - 4.8) / .9, 0, 1)})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function drawC() {
+    drawBG();
+    const glow = ctx.createRadialGradient(T.cx, T.tipY + T.canopyH * .48, 0, T.cx, T.tipY + T.canopyH * .48, T.canopyW * .72);
+    glow.addColorStop(0, 'rgba(255,255,255,.52)'); glow.addColorStop(.58, 'rgba(240,130,165,.16)'); glow.addColorStop(1, 'rgba(240,130,165,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    /* ground shadow */
+    ctx.fillStyle = 'rgba(74,31,43,.13)';
+    ctx.beginPath(); ctx.ellipse(T.cx, T.baseY + 3, T.canopyW * .26, Math.max(4, T.canopyH * .02), 0, 0, 7); ctx.fill();
+    const rootDepth = Math.max(0, Math.min(T.canopyH * .16, H - T.baseY - 5));
+    if (rootDepth > 2) {
+      ctx.strokeStyle = P.bark; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, T.canopyH * .018);
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(T.cx, T.baseY - 2);
+        ctx.quadraticCurveTo(T.cx + side * T.canopyW * .1, T.baseY + rootDepth * .45, T.cx + side * T.canopyW * .28, T.baseY + rootDepth);
+        ctx.stroke();
+      }
+    }
+    /* branches */
+    if (ts > T.treeEnd + .1) {
+      if (!treeCacheOK) {
+        if (!treeCache) treeCache = document.createElement('canvas');
+        treeCache.width = cv.width; treeCache.height = cv.height;
+        const c = treeCache.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+        drawBranches(c, 1e9); treeCacheOK = true;
+      }
+      ctx.drawImage(treeCache, 0, 0, W, H);
+    } else drawBranches(ctx, ts);
+    /* canopy */
+    for (const h of T.hearts) {
+      const k = clamp((ts - h.birth) / .8, 0, 1);
+      if (k <= 0) continue;
+      const sc = easeOutBack(k) * h.s;
+      const sw = RM ? 0 : Math.sin(now * 1.1 + h.ph) * 1.4 * (.3 + h.yn);
+      const sy = RM ? 0 : Math.cos(now * .9 + h.ph) * .9 * (.3 + h.yn);
+      ctx.save(); ctx.translate(h.x + sw, h.y + sy); ctx.rotate(h.rot + (RM ? 0 : Math.sin(now * .8 + h.ph) * .06));
+      ctx.globalAlpha = clamp(k * 2.2, 0, 1);
+      ctx.drawImage(sprites[h.sp], -sc / 2, -sc / 2, sc, sc);
+      ctx.restore();
+    }
+    /* falling petals */
+    for (const p of petals) {
+      const fade = clamp((T.baseY + 4 - p.y) / 24, 0, 1);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = .85 * fade;
+      ctx.drawImage(sprites[p.sp], -p.s / 2, -p.s / 2, p.s, p.s);
+      ctx.restore();
+    }
+  }
+
+  function frame(ms) {
+    const t = ms / 1000;
+    const dt = Math.min(.05, t - (frame.last || t)); frame.last = t;
+    update(dt);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 1;
+    if (scene === 'A') drawA(); else if (scene === 'B') drawB(); else drawC();
+    if (veil > 0) { ctx.fillStyle = `rgba(248,232,216,${veil})`; ctx.fillRect(0, 0, W, H); }
+    requestAnimationFrame(frame);
+  }
+
+  initDecor();
+  resize();
+  new ResizeObserver(resize).observe(stage);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
